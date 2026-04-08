@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 
@@ -17,6 +18,13 @@ func initRedisClient() *redis.Client {
 	})
 }
 
+type Email struct {
+	Receiver  string `json:"Receiver"`
+	Subject   string `json:"Subject"`
+	Body      string `json:"Body"`
+	CreatedAt string `json:"CreatedAt"`
+}
+
 func main() {
 	err := godotenv.Load()
 	if err != nil {
@@ -26,5 +34,16 @@ func main() {
 
 	client := initRedisClient()
 	currentEmail := client.LPop(context.Background(), "emails")
-	fmt.Println(currentEmail)
+	fmt.Printf("Current email: %v\n", currentEmail)
+
+	if currentEmail.Val() != "" {
+		var email Email
+		err = json.Unmarshal([]byte(currentEmail.Val()), &email)
+		if err != nil {
+			fmt.Println("Error unmarshaling JSON")
+			panic(0)
+		}
+
+		fmt.Println(email)
+	}
 }
