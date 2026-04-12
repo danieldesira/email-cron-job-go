@@ -18,6 +18,17 @@ func initRedisClient() *redis.Client {
 	})
 }
 
+func getNextEmail(client *redis.Client) (Email, error) {
+	currentEmail := client.LPop(context.Background(), "emails")
+	if currentEmail.Val() == "" {
+		return Email{}, fmt.Errorf("no emails in the queue")
+	} else {
+		var email Email
+		json.Unmarshal([]byte(currentEmail.Val()), &email)
+		return email, nil
+	}
+}
+
 type Email struct {
 	Receiver  string `json:"Receiver"`
 	Subject   string `json:"Subject"`
@@ -33,17 +44,14 @@ func main() {
 	}
 
 	client := initRedisClient()
-	currentEmail := client.LPop(context.Background(), "emails")
-	fmt.Printf("Current email: %v\n", currentEmail)
 
-	if currentEmail.Val() != "" {
-		var email Email
-		err = json.Unmarshal([]byte(currentEmail.Val()), &email)
+	var email Email
+
+	for email, err = getNextEmail(client); email != (Email{}); email, err = getNextEmail(client) {
 		if err != nil {
-			fmt.Println("Error unmarshaling JSON")
-			panic(0)
+			fmt.Println("Error getting next email:", err)
+		} else {
+			fmt.Println(email)
 		}
-
-		fmt.Println(email)
 	}
 }
