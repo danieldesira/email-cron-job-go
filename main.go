@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/smtp"
 	"os"
 
 	"github.com/joho/godotenv"
@@ -26,6 +27,21 @@ func getNextEmail(client *redis.Client) (Email, error) {
 		var email Email
 		json.Unmarshal([]byte(currentEmail.Val()), &email)
 		return email, nil
+	}
+}
+
+func sendEmail(e Email) {
+	host := os.Getenv("SMTP_HOST")
+	port := os.Getenv("SMTP_PORT")
+	username := os.Getenv("SMTP_USERNAME")
+	password := os.Getenv("SMTP_PASSWORD")
+	from := os.Getenv("EMAIL_FROM")
+	auth := smtp.PlainAuth("", username, password, host)
+	err := smtp.SendMail(host+":"+port, auth, from, []string{e.Receiver}, []byte("Subject: "+e.Subject+"\r\n\r\n"+e.Body))
+	if err != nil {
+		fmt.Println("Error sending email:", err)
+	} else {
+		fmt.Println("Email sent successfully to", e.Receiver)
 	}
 }
 
@@ -52,6 +68,7 @@ func main() {
 			fmt.Println("Error getting next email:", err)
 		} else {
 			fmt.Println(email)
+			sendEmail(email)
 		}
 	}
 }
